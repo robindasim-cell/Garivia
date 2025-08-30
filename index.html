@@ -1,0 +1,862 @@
+/Garivia
+│
+├─ /src
+│   ├─ /components
+│   │   ├─ ThemeProvider.jsx
+│   │   ├─ MascotCharacter.jsx
+│   │   ├─ AnimatedButton.jsx
+│   │   ├─ PopUpMessage.jsx
+│   │   ├─ CommentBubble.jsx
+│   │   ├─ SearchBar.jsx
+│   │   ├─ SettingsPanel.jsx
+│   │   └─ OfflineGamePlaceholder.jsx
+│   │
+│   ├─ /layouts
+│   │   ├─ GlobalLayout.jsx
+│   │   └─ HeroSection.jsx
+│   │
+│   ├─ /hooks
+│   │   ├─ useTheme.js
+│   │   ├─ useSettingsPersistence.js
+│   │   └─ useOfflineGame.js
+│   │
+│   ├─ /pages
+│   │   ├─ index.jsx
+│   │   ├─ activations.jsx
+│   │   ├─ game.jsx
+│   │   ├─ offline.jsx
+│   │   └─ settings.jsx
+│   │
+│   ├─ /assets
+│   │   ├─ /sprites
+│   │   │   ├─ Mario.png
+│   │   │   ├─ Dino.png
+│   │   │   ├─ Car.png
+│   │   │   └─ StardewNPC.png
+│   │   └─ /lottie
+│   │       └─ particleGlow.json
+│   │
+│   └─ /styles
+│       ├─ tailwind.config.js
+│       └─ globals.css
+│
+└─ package.json
+import { createContext, useContext, useState, useEffect } from "react";
+
+const ThemeContext = createContext();
+
+export const ThemeProvider = ({ children }) => {
+  const [theme, setTheme] = useState("auto");
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach(entry => {
+          if(entry.isIntersecting && theme === "auto") {
+            // Determine theme based on section attribute
+            const sectionTheme = entry.target.dataset.theme;
+            document.documentElement.style.setProperty('--theme-bg', sectionTheme);
+          }
+        });
+      },
+      { threshold: 0.4 }
+    );
+
+    document.querySelectorAll("section").forEach(section => observer.observe(section));
+
+    return () => observer.disconnect();
+  }, [theme]);
+
+  return (
+    <ThemeContext.Provider value={{ theme, setTheme }}>
+      {children}
+    </ThemeContext.Provider>
+  );
+};
+
+export const useTheme = () => useContext(ThemeContext);
+import { useState } from "react";
+import marioSprite from "../assets/sprites/Mario.png";
+
+const MascotCharacter = ({ onClick }) => {
+  const [hover, setHover] = useState(false);
+
+  return (
+    <div
+      className={`w-24 h-24 cursor-pointer transform ${hover ? 'scale-105' : ''}`}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      onClick={onClick}
+    >
+      <img src={marioSprite} alt="Mascot" className="w-full h-full" />
+    </div>
+  );
+};
+
+export default MascotCharacter;
+const AnimatedButton = ({ text, onClick }) => {
+  return (
+    <button
+      className="px-6 py-3 rounded-lg bg-gradient-to-r from-purple-500 via-pink-500 to-blue-500 text-white font-bold shadow-lg hover:scale-105 transition-transform duration-200"
+      onClick={onClick}
+    >
+      {text}
+    </button>
+  );
+};
+
+export default AnimatedButton;
+const PopUpMessage = ({ message, visible }) => {
+  return (
+    <div className={`fixed top-5 left-1/2 transform -translate-x-1/2 p-3 rounded-lg bg-purple-600 text-white transition-opacity duration-500 ${visible ? 'opacity-100' : 'opacity-0'}`}>
+      {message}
+    </div>
+  );
+};
+
+export default PopUpMessage;
+const SearchBar = ({ visible }) => {
+  return (
+    <div className={`transition-all duration-700 ${visible ? 'translate-y-0 opacity-100' : '-translate-y-20 opacity-0'}`}>
+      <input
+        type="text"
+        placeholder="Search activations & products..."
+        className="w-80 p-3 rounded-md shadow-lg focus:outline-none"
+      />
+    </div>
+  );
+};
+
+export default SearchBar;
+import { useTheme } from "./ThemeProvider";
+
+const SettingsPanel = () => {
+  const { theme, setTheme } = useTheme();
+  return (
+    <div className="p-4 bg-gray-800 text-white rounded-md">
+      <h2 className="font-bold mb-2">Settings</h2>
+      <select value={theme} onChange={(e) => setTheme(e.target.value)}>
+        <option value="auto">Auto</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+        <option value="neon">Neon</option>
+      </select>
+    </div>
+  );
+};
+
+export default SettingsPanel;
+import { useEffect, useRef } from "react";
+
+const OfflineGamePlaceholder = () => {
+  const canvasRef = useRef(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#0f0";
+    ctx.fillRect(10, 10, 50, 50);
+  }, []);
+
+  return <canvas ref={canvasRef} width={300} height={150} className="border-2 border-white" />;
+};
+
+export default OfflineGamePlaceholder;
+import { useEffect, useRef } from "react";
+import * as THREE from "three";
+
+const FlowStateBackground = () => {
+  const mountRef = useRef();
+
+  useEffect(() => {
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    mountRef.current.appendChild(renderer.domElement);
+
+    // Particles
+    const particleCount = 500;
+    const particles = new THREE.BufferGeometry();
+    const positions = [];
+    for (let i = 0; i < particleCount; i++) {
+      positions.push((Math.random() - 0.5) * 20);
+      positions.push((Math.random() - 0.5) * 20);
+      positions.push((Math.random() - 0.5) * 20);
+    }
+    particles.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+
+    const material = new THREE.PointsMaterial({ color: 0x00ffff, size: 0.1, sizeAttenuation: true });
+    const pointCloud = new THREE.Points(particles, material);
+    scene.add(pointCloud);
+
+    camera.position.z = 5;
+
+    const animate = () => {
+      requestAnimationFrame(animate);
+      pointCloud.rotation.y += 0.001;
+      renderer.render(scene, camera);
+    };
+    animate();
+
+    return () => mountRef.current.removeChild(renderer.domElement);
+  }, []);
+
+  return <div ref={mountRef} className="fixed top-0 left-0 w-full h-full -z-10" />;
+};
+
+export default FlowStateBackground;
+const mascots = [
+  { name: "Mario", sprite: "Mario.png", role: "guide", trigger: "searchBar" },
+  { name: "Dino", sprite: "Dino.png", role: "miniGame", trigger: "offlineGame" },
+  { name: "Car", sprite: "Car.png", role: "notifications", trigger: "popupMessage" },
+  { name: "StardewNPC", sprite: "StardewNPC.png", role: "tutorial", trigger: "themeChange" },
+];
+import { useEffect } from "react";
+import { useTheme } from "./ThemeProvider";
+
+const Section = ({ children, themeColor }) => {
+  const { setTheme } = useTheme();
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) setTheme(themeColor);
+      });
+    }, { threshold: 0.5 });
+
+    const el = document.getElementById(themeColor);
+    if(el) observer.observe(el);
+
+    return () => observer.disconnect();
+  }, [themeColor]);
+
+  return <section id={themeColor} data-theme={themeColor}>{children}</section>;
+};
+import { useState } from "react";
+
+const HangingSearchBar = ({ visible }) => {
+  const [inputValue, setInputValue] = useState("");
+
+  return (
+    <div className={`relative w-full flex justify-center mt-10 transition-all duration-700 ${visible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-32'}`}>
+      {/* Chains */}
+      <div className="absolute top-0 w-px h-12 bg-gray-300"></div>
+      <div className="absolute top-0 w-px h-12 bg-gray-300 left-8"></div>
+      {/* Input */}
+      <input
+        type="text"
+        value={inputValue}
+        onChange={(e) => setInputValue(e.target.value)}
+        placeholder="Search DARIVIA activations..."
+        className="px-4 py-2 w-80 rounded-lg shadow-lg focus:outline-none focus:ring-2 focus:ring-neon-blue bg-black text-white"
+      />
+    </div>
+  );
+};
+
+export default HangingSearchBar;
+import { useEffect, useRef } from "react";
+
+const OfflineMiniGame = () => {
+  const canvasRef = useRef(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext("2d");
+    let posX = 10;
+    let posY = 100;
+    let velY = 0;
+    const gravity = 0.5;
+    let jumping = false;
+
+    const handleKey = (e) => { if(e.key === " ") jumping = true; };
+    window.addEventListener("keydown", handleKey);
+
+    const gameLoop = () => {
+      ctx.clearRect(0,0, canvas.width, canvas.height);
+      // Dino
+      ctx.fillStyle = "#0f0";
+      ctx.fillRect(posX, posY, 30, 30);
+
+      // Gravity & jump
+      if(jumping){ velY = -10; jumping = false; }
+      velY += gravity;
+      posY += velY;
+      if(posY > 100) { posY = 100; velY = 0; }
+
+      requestAnimationFrame(gameLoop);
+    };
+    gameLoop();
+
+    return () => window.removeEventListener("keydown", handleKey);
+  }, []);
+
+  return <canvas ref={canvasRef} width={300} height={150} className="border-2 border-white mx-auto block" />;
+};
+
+export default OfflineMiniGame;
+import { useState } from "react";
+
+const CommentSection = ({ signedIn }) => {
+  const [comments, setComments] = useState([]);
+  const [input, setInput] = useState("");
+
+  const postComment = () => {
+    if(input.trim() === "") return;
+    setComments([...comments, { author: "User", text: input }]);
+    setInput("");
+  };
+
+  if(!signedIn){
+    return <p className="text-white text-center">Sign in to comment!</p>;
+  }
+
+  return (
+    <div className="max-w-md mx-auto p-4 bg-gray-900 rounded-lg mt-6">
+      <div className="mb-2">
+        {comments.map((c, i) => (
+          <div key={i} className="bg-neon-purple p-2 mb-1 rounded-lg hover:scale-105 transition-transform text-white">
+            <strong>{c.author}:</strong> {c.text}
+          </div>
+        ))}
+      </div>
+      <input
+        type="text"
+        value={input}
+        onChange={(e)=>setInput(e.target.value)}
+        placeholder="Type your comment..."
+        className="w-full p-2 rounded-md bg-black text-white focus:outline-none focus:ring-2 focus:ring-neon-blue"
+      />
+      <button onClick={postComment} className="mt-2 w-full py-2 bg-neon-blue rounded-lg text-white hover:scale-105 transition-transform">
+        Post Comment
+      </button>
+    </div>
+  );
+};
+
+export default CommentSection;
+import { useTheme } from "./ThemeProvider";
+import { useState } from "react";
+
+const SettingsPanel = () => {
+  const { theme, setTheme } = useTheme();
+  const [motion, setMotion] = useState(50);
+
+  return (
+    <div className="p-4 bg-gray-800 text-white rounded-md max-w-sm mx-auto mt-6">
+      <h2 className="font-bold mb-2 text-center text-neon-purple">DARIVIA Settings</h2>
+      <label className="block mb-2">Theme:</label>
+      <select value={theme} onChange={(e) => setTheme(e.target.value)} className="w-full p-2 rounded-md bg-black">
+        <option value="auto">Auto</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+        <option value="neon">Neon</option>
+      </select>
+
+      <label className="block mt-4 mb-2">Motion Intensity: {motion}%</label>
+      <input
+        type="range"
+        min="0"
+        max="100"
+        value={motion}
+        onChange={(e)=>setMotion(e.target.value)}
+        className="w-full"
+      />
+    </div>
+  );
+};
+
+export default SettingsPanel;
+import { useEffect, useState } from "react";
+
+const PopUpMessage = ({ message, duration=3000 }) => {
+  const [visible, setVisible] = useState(true);
+
+  useEffect(()=>{
+    const timer = setTimeout(()=>setVisible(false), duration);
+    return () => clearTimeout(timer);
+  }, [duration]);
+
+  return (
+    <div className={`fixed top-5 left-1/2 transform -translate-x-1/2 p-3 rounded-lg bg-neon-purple text-white transition-opacity duration-500 ${visible ? 'opacity-100' : 'opacity-0'}`}>
+      {message}
+    </div>
+  );
+};
+
+export default PopUpMessage;
+import { useEffect } from "react";
+import { useTheme } from "./ThemeProvider";
+
+const Section = ({ children, themeColor, id }) => {
+  const { setTheme } = useTheme();
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if(entry.isIntersecting){
+          setTheme(themeColor);
+        }
+      });
+    }, { threshold: 0.5 });
+
+    const el = document.getElementById(id);
+    if(el) observer.observe(el);
+
+    return () => observer.disconnect();
+  }, [themeColor, setTheme, id]);
+
+  return (
+    <section id={id} data-theme={themeColor} className="min-h-screen transition-colors duration-700">
+      {children}
+    </section>
+  );
+};
+
+export default Section;
+import { useState, useEffect } from "react";
+
+const ABTestButton = ({ variantA, variantB, onClick }) => {
+  const [variant, setVariant] = useState('A');
+
+  useEffect(() => {
+    // Randomly assign variant for user session
+    setVariant(Math.random() < 0.5 ? 'A' : 'B');
+  }, []);
+
+  const text = variant === 'A' ? variantA : variantB;
+
+  return (
+    <button
+      className={`px-6 py-3 rounded-lg text-white font-bold shadow-lg transition-transform duration-200
+      ${variant === 'A' ? 'bg-neon-blue hover:scale-110' : 'bg-neon-purple hover:scale-105'}`}
+      onClick={onClick}
+    >
+      {text}
+    </button>
+  );
+};
+
+export default ABTestButton;
+import { motion } from "framer-motion";
+
+const InteractiveIcon = ({ iconSrc, tooltip, onClick }) => {
+  return (
+    <motion.div
+      whileHover={{ scale: 1.2, rotate: 10 }}
+      whileTap={{ scale: 0.9, rotate: -10 }}
+      className="inline-block m-2 cursor-pointer"
+      onClick={onClick}
+      title={tooltip}
+    >
+      <img src={iconSrc} alt={tooltip} className="w-12 h-12"/>
+    </motion.div>
+  );
+};
+
+export default InteractiveIcon;
+// cottaClient.js
+export const triggerCottaEvent = async (eventType, payload) => {
+  try {
+    const res = await fetch(`https://api.cotta.io/events`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${process.env.COTTA_API_KEY}`
+      },
+      body: JSON.stringify({ eventType, payload })
+    });
+    const data = await res.json();
+    return data;
+  } catch(e) {
+    console.error("Cotta Event Failed:", e);
+  }
+};
+import { triggerCottaEvent } from "../cottaClient";
+
+const ActivationButton = () => {
+  const handleClick = () => {
+    triggerCottaEvent("activation_click", { activationId: 123 });
+  };
+
+  return <ABTestButton variantA="Launch" variantB="Activate" onClick={handleClick} />;
+};
+<InteractiveIcon
+  iconSrc="/assets/icons/game.png"
+  tooltip="Play Mini-Game!"
+  onClick={()=>{
+    showPopup("Offline mini-game unlocked!");
+    toggleOfflineGame(true);
+    triggerCottaEvent("mini_game_launch", { userId: "123" });
+  }}
+/>
+import { useEffect } from "react";
+
+const ScrollIcon = ({ iconSrc, targetId }) => {
+  useEffect(()=>{
+    const observer = new IntersectionObserver(entries=>{
+      entries.forEach(entry=>{
+        if(entry.isIntersecting){
+          document.getElementById(targetId).classList.add("glow-pulse");
+        } else {
+          document.getElementById(targetId).classList.remove("glow-pulse");
+        }
+      });
+    }, { threshold: 0.5 });
+
+    observer.observe(document.getElementById(targetId));
+    return ()=> observer.disconnect();
+  }, [targetId]);
+
+  return <img id={targetId} src={iconSrc} className="w-12 h-12 cursor-pointer" />;
+};
+@keyframes glowPulse {
+  0%, 100% { box-shadow: 0 0 5px #00ffff; }
+  50% { box-shadow: 0 0 20px #00ffff; }
+}
+.glow-pulse { animation: glowPulse 1.5s infinite; }
+<InteractiveIcon
+  iconSrc="/assets/icons/theme.png"
+  tooltip="Change Theme"
+  onClick={()=>{
+    setTheme("neon");
+    showPopup("DARIVIA Neon Theme Activated!");
+  }}
+/>
+export const logEvent = (eventName, payload) => {
+  console.log(`[DARIVIA Event] ${eventName}:`, payload);
+  // Future: integrate Google Analytics, Cotta Studio, Itsmarga tracking
+};
+import Section from "./Section";
+import HangingSearchBar from "./HangingSearchBar";
+import FlowStateBackground from "./FlowStateBackground";
+import PixelMascot from "./PixelMascot";
+
+const sections = [
+  { id: "hero", theme: "neon", content: "Welcome to DARIVIA!" },
+  { id: "activations", theme: "retro-orange", content: "Explore activations!" },
+  { id: "products", theme: "purple", content: "Check out products!" },
+  { id: "games", theme: "pixel-green", content: "Play mini-games!" },
+];
+
+export default function BackboneCore() {
+  return (
+    <>
+      <FlowStateBackground />
+      {sections.map((sec) => (
+        <Section key={sec.id} id={sec.id} themeColor={sec.theme}>
+          <h1 className="text-4xl text-white mb-4">{sec.content}</h1>
+          <PixelMascot sectionId={sec.id} />
+          <HangingSearchBar visible={sec.id === "hero"} />
+        </Section>
+      ))}
+    </>
+  );
+}
+import { useEffect, useState } from "react";
+
+export default function PixelMascot({ sectionId }) {
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      ([entry]) => { setVisible(entry.isIntersecting); },
+      { threshold: 0.5 }
+    );
+    const el = document.getElementById(sectionId);
+    if(el) observer.observe(el);
+    return () => observer.disconnect();
+  }, [sectionId]);
+
+  return (
+    <img
+      src={`/mascots/${sectionId}.png`}
+      alt="Mascot"
+      className={`w-20 h-20 absolute bottom-10 right-10 transition-transform duration-500
+      ${visible ? "translate-y-0 opacity-100" : "translate-y-20 opacity-0"}`}
+    />
+  );
+}
+import { createContext, useContext, useState } from "react";
+
+const ThemeContext = createContext();
+export const useTheme = () => useContext(ThemeContext);
+
+export const ThemeProvider = ({ children }) => {
+  const [theme, setTheme] = useState("auto"); // auto = section-based
+
+  return (
+    <ThemeContext.Provider value={{ theme, setTheme }}>
+      <div className={`transition-colors duration-700 ${theme}`}>{children}</div>
+    </ThemeContext.Provider>
+  );
+};
+export const useMicroInteraction = () => {
+  const triggerPulse = (elId) => {
+    const el = document.getElementById(elId);
+    if(el) {
+      el.classList.add("pulse");
+      setTimeout(()=>el.classList.remove("pulse"), 700);
+    }
+  };
+
+  return { triggerPulse };
+};
+@keyframes pulse {
+  0%,100%{ transform: scale(1); box-shadow: 0 0 5px #00ffff; }
+  50%{ transform: scale(1.1); box-shadow: 0 0 20px #00ffff; }
+}
+.pulse{ animation: pulse 0.7s ease-in-out; }
+export const scrollToSection = (id) => {
+  const el = document.getElementById(id);
+  if(el) el.scrollIntoView({ behavior: "smooth" });
+};
+import { useEffect } from "react";
+
+export const useScrollEffects = (sectionId, callback) => {
+  useEffect(()=>{
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if(entry.isIntersecting) callback();
+      });
+    }, { threshold: 0.5 });
+
+    const el = document.getElementById(sectionId);
+    if(el) observer.observe(el);
+
+    return ()=> observer.disconnect();
+  }, [sectionId, callback]);
+};
+export const InteractiveButton = ({ text, onClick, id }) => {
+  return (
+    <button
+      id={id}
+      onClick={onClick}
+      className="px-6 py-3 rounded-lg text-white bg-neon-blue hover:scale-105 transition-transform"
+    >
+      {text}
+    </button>
+  );
+};
+import { useState } from "react";
+
+export const useOfflineGame = () => {
+  const [active, setActive] = useState(false);
+  const toggleGame = () => setActive(prev=>!prev);
+  return { active, toggleGame };
+};
+import FlowStateBackground from "./FlowStateBackground";
+import HangingSearchBar from "./HangingSearchBar";
+import PixelMascot from "./PixelMascot";
+import { useMicroInteraction } from "./useMicroInteraction";
+
+export default function HeroSection() {
+  const { triggerPulse } = useMicroInteraction();
+
+  return (
+    <section id="hero" className="relative min-h-screen flex flex-col items-center justify-center bg-black">
+      <FlowStateBackground />
+      <h1 className="text-6xl text-neon-blue font-bold mb-6 animate-pulse">DARIVIA</h1>
+      <p className="text-white text-xl mb-12 text-center max-w-xl">
+        Experience activations like never before. Explore, play, and get blown away.
+      </p>
+      <PixelMascot sectionId="hero" />
+      <HangingSearchBar visible={true} />
+      <button
+        onClick={() => triggerPulse("hero-search-button")}
+        id="hero-search-button"
+        className="mt-8 px-8 py-3 rounded-lg bg-neon-purple text-white font-bold hover:scale-110 transition-transform"
+      >
+        Start Exploring
+      </button>
+    </section>
+  );
+}
+import { useState } from "react";
+import PopUpMessage from "./PopUpMessage";
+
+export default function HangingSearchBar({ visible }) {
+  const [searchValue, setSearchValue] = useState("");
+  const [popup, setPopup] = useState(false);
+
+  const handleSearch = () => {
+    if(searchValue.trim() !== "") setPopup(true);
+  };
+
+  return (
+    <>
+      <div className={`relative w-full flex justify-center mt-10 transition-all duration-700 ${visible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-32'}`}>
+        <div className="absolute top-0 w-px h-12 bg-gray-300"></div>
+        <div className="absolute top-0 w-px h-12 bg-gray-300 left-8"></div>
+        <input
+          type="text"
+          value={searchValue}
+          onChange={(e) => setSearchValue(e.target.value)}
+          placeholder="Search DARIVIA..."
+          className="px-4 py-2 w-96 rounded-lg shadow-lg focus:outline-none focus:ring-2 focus:ring-neon-blue bg-black text-white"
+        />
+        <button onClick={handleSearch} className="ml-4 px-4 py-2 rounded-lg bg-neon-blue text-white hover:scale-105 transition-transform">
+          Go
+        </button>
+      </div>
+      {popup && <PopUpMessage message={`Searching for "${searchValue}"...`} />}
+    </>
+  );
+}
+// Enhanced FlowStateBackground snippet
+useEffect(() => {
+  // ...existing particle setup
+  const animate = () => {
+    requestAnimationFrame(animate);
+    pointCloud.rotation.y += 0.001;
+    // Cursor effect
+    document.addEventListener("mousemove", (e)=>{
+      pointCloud.rotation.x = (e.clientY/window.innerHeight - 0.5) * 0.2;
+      pointCloud.rotation.y = (e.clientX/window.innerWidth - 0.5) * 0.2;
+    });
+    renderer.render(scene, camera);
+  };
+  animate();
+}, []);
+// Trigger mascot reaction + glow effect on hero button click
+<button
+  id="hero-start-button"
+  onClick={()=>{
+    triggerPulse("hero-start-button");
+    // Mascot jumps + points
+  }}
+  className="mt-8 px-8 py-3 rounded-lg bg-neon-purple text-white font-bold hover:scale-110 transition-transform"
+>
+  Start Exploring
+</button>
+import { useState } from "react";
+import PopUpMessage from "./PopUpMessage";
+
+export default function CommentSection({ signedIn }) {
+  const [comments, setComments] = useState([]);
+  const [input, setInput] = useState("");
+
+  const postComment = () => {
+    if(!signedIn) return;
+    if(input.trim() === "") return;
+    setComments([...comments, { author: "User", text: input }]);
+    setInput("");
+  };
+
+  if(!signedIn){
+    return <p className="text-white text-center mt-4">Sign in to comment!</p>;
+  }
+
+  return (
+    <div className="max-w-md mx-auto p-4 bg-gray-900 rounded-lg mt-6">
+      {comments.map((c,i)=>(
+        <div key={i} className="bg-neon-purple p-2 mb-2 rounded-full hover:scale-105 transition-transform cursor-pointer text-white">
+          <strong>{c.author}:</strong> {c.text}
+        </div>
+      ))}
+      <input
+        type="text"
+        value={input}
+        onChange={(e)=>setInput(e.target.value)}
+        placeholder="Type your comment..."
+        className="w-full p-2 rounded-md bg-black text-white focus:outline-none focus:ring-2 focus:ring-neon-blue"
+      />
+      <button onClick={postComment} className="mt-2 w-full py-2 bg-neon-blue rounded-lg text-white hover:scale-105 transition-transform">
+        Post Comment
+      </button>
+    </div>
+  );
+}
+import { useEffect, useRef } from "react";
+
+export default function OfflineMiniGame({ active }) {
+  const canvasRef = useRef(null);
+
+  useEffect(()=>{
+    if(!active) return;
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext("2d");
+    let posX=10, posY=100, velY=0, jumping=false;
+    const gravity=0.5;
+
+    const handleKey = (e) => { if(e.key===" ") jumping=true; };
+    window.addEventListener("keydown", handleKey);
+
+    const gameLoop = () => {
+      if(!active) return;
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      ctx.fillStyle="#0f0";
+      ctx.fillRect(posX,posY,30,30);
+
+      if(jumping){ velY=-10; jumping=false; }
+      velY+=gravity;
+      posY+=velY;
+      if(posY>100){ posY=100; velY=0; }
+
+      requestAnimationFrame(gameLoop);
+    };
+    gameLoop();
+
+    return ()=> window.removeEventListener("keydown", handleKey);
+  }, [active]);
+
+  if(!active) return null;
+  return <canvas ref={canvasRef} width={300} height={150} className="border-2 border-white mx-auto block mt-4" />;
+}
+export const useMicroInteraction = () => {
+  const triggerPulse = (elId) => {
+    const el = document.getElementById(elId);
+    if(el){
+      el.classList.add("pulse");
+      setTimeout(()=>el.classList.remove("pulse"),700);
+    }
+  };
+  return { triggerPulse };
+};
+@keyframes pulse {
+  0%,100%{ transform: scale(1); box-shadow: 0 0 5px #00ffff; }
+  50%{ transform: scale(1.1); box-shadow: 0 0 20px #00ffff; }
+}
+.pulse{ animation: pulse 0.7s ease-in-out; }
+import { useEffect, useState } from "react";
+
+export default function PopUpMessage({ message, duration=3000 }) {
+  const [visible, setVisible] = useState(true);
+
+  useEffect(()=>{
+    const timer = setTimeout(()=>setVisible(false),duration);
+    return ()=>clearTimeout(timer);
+  },[duration]);
+
+  return (
+    <div className={`fixed top-5 left-1/2 transform -translate-x-1/2 p-3 rounded-lg bg-neon-purple text-white transition-opacity duration-500 ${visible?"opacity-100":"opacity-0"}`}>
+      {message}
+    </div>
+  );
+}
+import HeroSection from "./HeroSection";
+import CommentSection from "./CommentSection";
+import OfflineMiniGame from "./OfflineMiniGame";
+import { useState } from "react";
+
+export default function InteractiveLayer() {
+  const [gameActive, setGameActive] = useState(false);
+  const signedIn=true; // temporary, connect to auth later
+
+  return (
+    <>
+      <HeroSection />
+      <CommentSection signedIn={signedIn} />
+      <button
+        onClick={()=>setGameActive(true)}
+        className="mt-6 px-6 py-3 bg-neon-blue text-white rounded-lg hover:scale-105 transition-transform"
+      >
+        Launch Mini-Game
+      </button>
+      <OfflineMiniGame active={gameActive} />
+    </>
+  );
+}
+
+
